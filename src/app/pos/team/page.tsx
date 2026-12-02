@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { posRequest } from "@/lib/pos/client";
+import { eventLabels } from "@/lib/pos/language";
+import { connectors, milestones, partnerRoles, regions, staffRoles, type Milestone, type Partner, type Region, type Rules, type StaffRole } from "@/lib/pos/workflow";
+
+const panel = "rounded-2xl border border-[#dce6df] bg-white p-5 sm:p-7";
+const button = "inline-flex min-h-11 items-center rounded-full bg-[#123d35] px-4 py-2 text-sm font-semibold text-white hover:bg-[#205747] disabled:opacity-50";
+const field = "mt-2 min-h-11 w-full rounded-lg border border-[#c5d5ce] bg-[#fbfcfa] px-3 py-2";
+const outline = "min-h-11 rounded-full border border-[#c5d5ce] px-4 py-2 text-sm font-semibold text-[#123d35] hover:bg-[#edf4ed] disabled:opacity-50";
+const staffNames: Record<StaffRole, string> = { administrator: "Administrator", "regional-manager": "Regional manager", "loan-officer": "Loan officer" };
+
+type Activity = { event: string; at: string; channels: string[] };
+type Message = { from: "lender" | "borrower"; text: string; at: string };
+type TeamReferral = { reference: string; region: Region; createdBy: Partner; status: string; milestone?: Milestone; timeline: Activity[]; messages?: Message[] };
+type Workspace = {
+  role: StaffRole;
+  region: Region;
+  referrals: TeamReferral[];
+  accounts: { id: string; alias: string; role: Partner; region: Region; token: string }[];
+  rules: Rules;
+};
+
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return <section className={panel}>
+    <h2 className="mb-4 text-xl font-semibold tracking-tight">{title}</h2>
+    {children}
+  </section>;
+}
+
+function StartPreview() {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function start(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const { token } = await posRequest<{ token: string }>("/api/pos", { action: "start-staff", role: data.get("role"), region: data.get("region") });
+      router.push(`/pos/team?token=${encodeURIComponent(token)}`);
+    } catch (cause) {
+      setError((cause as Error).message);
+      setPending(false);
+    }
+  }
+
+  return <Panel title="Choose a demo workspace">
+    <p className="mb-5 text-sm text-[#49635a]">Synthetic role previews show branch administration, regional partner management, and loan officer workflows.</p>
+    <form onSubmit={start} className="grid gap-4 sm:grid-cols-2">
+      <label className="text-sm font-medium">Team role
+        <select name="role" className={field}>{staffRoles.map((role) => <option key={role} value={role}>{staffNames[role]}</option>)}</select>
+      </label>
+      <label className="text-sm font-medium">Demo region
+        <select name="region" className={field}>{regions.map((region) => <option key={region}>{region}</option>)}</select>
+      </label>
+      {error && <p role="alert" className="text-sm text-red-800 sm:col-span-2">{error}</p>}
+      <div><button className={button} disabled={pending}>{pending ? "Opening…" : "Open workspace"}</button></div>
+    </form>
+  </Panel>;
+}
+
+function TeamWorkspace({ token }: { token: string }) {
+  const [view, setView] = useState<Workspace>();
+  const [selected, setSelected] = useState("");
+  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [pending, setPending] = useState(false);
+  const url = `/api/pos?view=workspace&token=${encodeURIComponent(token)}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    posRequest<Workspace>(url, undefined, controller.signal).then(setView).catch((cause: Error) => {
+      if (!controller.signal.aborted) setError(cause.message);
+    });
+    return () => controller.abort();
+  }, [url]);
+
+  async function update(body: object | undefined, message?: string) {
+    setPending(true);
+    setError("");
+    setFeedback("");
+    try {
+      const response = await posRequest<Workspace>(body ? "/api/pos" : url, body ? { ...body, token } : undefined);
+      setView(response);
+      setFeedback(message ?? "");
+      return true;
+    } catch (cause) {
+      setError((cause as Error).message);
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!view) return <p role={error ? "alert" : "status"}>{error || "Loading workspace…"}</p>;
+
+  const referral = view.referrals.find(({ reference }) => reference === selected);
+  const nextMilestone = referral?.milestone ? milestones[milestones.indexOf(referral.milestone) + 1] : milestones[0];
+  const canManageLoans = view.role !== "regional-manager";
+
+  return <div className="space-y-6">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-2xl font-semibold">{staffNames[view.role]}</h2>
+        <p className="text-sm text-[#49635a]">{view.role === "administrator" ? "All demo regions" : `${view.region} demo region`}</p>
+      </div>
+      <button type="button" className={outline} onClick={() => update(undefined, "Workspace refreshed.")} disabled={pending}>Refresh workspace</button>
+    </div>
+    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {feedback && <p role="status" className="rounded-lg bg-[#e4f4e9] p-3 text-sm text-[#205747]">{feedback}</p>}
+
+    <Panel title="Prospective borrowers and referrals">
+      {view.referrals.length === 0 ? <p className="text-sm text-[#49635a]">Create a referral in this region to see it here.</p> :
+        <ul className="divide-y divide-[#dce6df]">
+          {view.referrals.map((item) => <li key={item.reference} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="font-medium">Sample borrower · {eventLabels[item.milestone ?? item.status]}</p>
+              <p className="break-all text-xs text-[#49635a]">{item.region} · {item.createdBy} · {item.reference}</p>
+            </div>
+            <button type="button" className={outline} aria-pressed={selected === item.reference} onClick={() => setSelected(item.reference)}>View referral</button>
+          </li>)}
+        </ul>}
+    </Panel>
+
+    {referral && <Panel title="Referral activity">
+      <p className="mb-3 break-all text-xs text-[#49635a]">{referral.reference}</p>
+      <ul className="space-y-2 text-sm">
+        {referral.timeline.map((item, index) => <li key={`${item.event}-${index}`} className="rounded-lg bg-[#f5f6f0] p-3">
+          <strong>{eventLabels[item.event]}</strong>
+          <p className="mt-1 text-[#49635a]">Preview queue · {item.channels.join(", ")}</p>
+        </li>)}
+      </ul>
+      {canManageLoans && nextMilestone && referral.status === "sample-letter" &&
+        <button type="button" className={`${button} mt-4`} disabled={pending}
+          onClick={() => update({ action: "milestone", reference: referral.reference, milestone: nextMilestone }, "Milestone saved and demo notifications queued.")}>
+          Mark {eventLabels[nextMilestone].toLowerCase()}
+        </button>}
+      {canManageLoans && <div className="mt-6 border-t border-[#dce6df] pt-5">
+        <h3 className="font-semibold">Borrower conversation</h3>
+        <p className="mt-1 text-sm text-[#49635a]">Simulated WhatsApp. Messages stay in this demo.</p>
+        <ul className="mt-3 space-y-2 text-sm">{referral.messages?.map((message, index) =>
+          <li key={`${message.at}-${index}`} className="rounded-lg bg-[#f5f6f0] p-3"><strong className="capitalize">{message.from}</strong> {message.text}</li>)}</ul>
+        <form className="mt-3 space-y-3" onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const text = new FormData(form).get("text");
+          if (await update({ action: "lender-message", reference: referral.reference, text }, "Demo message saved.")) form.reset();
+        }}>
+          <label className="block text-sm font-medium">Demo message<textarea className={field} name="text" maxLength={500} required /></label>
+          <button className={button} disabled={pending}>Save demo message</button>
+        </form>
+      </div>}
+    </Panel>}
+
+    {view.role !== "loan-officer" && <Panel title="Regional partner accounts">
+      <form className="grid gap-4 sm:grid-cols-3" onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        if (await update({ action: "add-account", alias: data.get("alias"), role: data.get("role"), region: data.get("region") }, "Partner account created.")) form.reset();
+      }}>
+        <label className="text-sm font-medium">Fictional account name<input className={field} name="alias" placeholder="Sample Partner" maxLength={80} required /></label>
+        <label className="text-sm font-medium">Partner role<select className={field} name="role">{partnerRoles.map((role) => <option key={role}>{role}</option>)}</select></label>
+        <label className="text-sm font-medium">Region<select className={field} name="region" defaultValue={view.region}>
+          {(view.role === "administrator" ? regions : [view.region]).map((region) => <option key={region}>{region}</option>)}
+        </select></label>
+        <div className="sm:col-span-3"><button className={button} disabled={pending}>Add regional account</button></div>
+      </form>
+      <ul className="mt-4 space-y-2 text-sm">
+        {view.accounts.map((account) => <li key={account.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f5f6f0] p-3">
+          <span>{account.alias} · {account.role} · {account.region}</span>
+          <Link className="font-semibold text-[#205747] underline" href={`/pos/partner?token=${encodeURIComponent(account.token)}`}>Open partner workspace</Link>
+        </li>)}
+      </ul>
+    </Panel>}
+
+    {view.role === "administrator" && <Panel title="Signature Expanded product configuration">
+      <p className="mb-4 text-sm text-[#49635a]">Illustrative parameters apply to future demo submissions. Standard products continue through the Blend handoff.</p>
+      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        void update({ action: "save-rules", minimumRentCoverage: Number(data.get("rent")), minimumDownPaymentPercent: Number(data.get("down")) }, "Illustrative product rules saved.");
+      }}>
+        <label className="text-sm font-medium">Rent-to-expense multiplier<input name="rent" type="number" min={1} max={5} step={0.01} defaultValue={view.rules.minimumRentCoverage} className={field} required /></label>
+        <label className="text-sm font-medium">Minimum down payment (%)<input name="down" type="number" min={0} max={99} step={0.01} defaultValue={view.rules.minimumDownPaymentPercent} className={field} required /></label>
+        <div><button className={button} disabled={pending}>Save demo rules</button></div>
+      </form>
+    </Panel>}
+
+    <Panel title="Systems and delivery">
+      <p className="mb-3 text-sm text-[#49635a]">The activity list previews what each system would receive. It does not transmit data.</p>
+      <ul className="divide-y divide-[#dce6df] text-sm">
+        {connectors.map((connector) => <li key={connector.name} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr_auto]">
+          <strong>{connector.name}</strong><span className="text-[#49635a]">{connector.event}</span><span>{connector.mode}</span>
+        </li>)}
+      </ul>
+    </Panel>
+  </div>;
+}
+
+export default function TeamPage() {
+  const token = useSearchParams().get("token");
+  return <main className="min-h-screen bg-[#f5f6f0] px-5 py-6 text-[#142e28] sm:p-8">
+    <div className="mx-auto max-w-5xl space-y-6">
+      <nav className="flex flex-wrap gap-4 text-sm font-semibold text-[#205747]">
+        <Link href="/pos">← Mortgage POS</Link>
+        {token && <Link href="/pos/team">Switch demo role</Link>}
+      </nav>
+      <header className="mortgage-hero rounded-[1.5rem] p-7 text-white sm:p-9">
+        <h1 className="font-serif text-4xl sm:text-5xl">Team workspace</h1>
+        <p className="mt-3 text-sm text-[#d4e6dc]">Manage sample referrals, partners, products, and milestones.</p>
+      </header>
+      {token ? <TeamWorkspace key={token} token={token} /> : <StartPreview />}
+    </div>
+  </main>;
+}
