@@ -4,6 +4,7 @@ import {
   advanceMilestone, createAccount, createReferral, findRegionalBuilder, getAccount, getInvitation, getStaff, linkPartner, partnerWorkspace, referralView,
   saveProductRules, staffReferral, startStaffPreview, submitScenario, updateCommunication, workspace,
 } from "@/lib/pos/referrals";
+import { withPosStorage } from "@/lib/pos/storage";
 import { validateScenario } from "@/lib/pos/scenario";
 import { milestones, partnerRoles, regions, staffRoles } from "@/lib/pos/workflow";
 
@@ -40,7 +41,20 @@ function view(invitation: NonNullable<ReturnType<typeof getInvitation>>) {
   };
 }
 
+async function withStorage(method: "read" | "write", action: () => Response) {
+  try {
+    return await withPosStorage(method, action);
+  } catch (error) {
+    console.error("POS storage request failed", error instanceof Error ? error.name : "Unknown error");
+    return result({ error: "The POS demo storage is temporarily unavailable." }, 503);
+  }
+}
+
 export function GET(request: NextRequest) {
+  return withStorage("read", () => readReferral(request));
+}
+
+function readReferral(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const token = params.get("token") ?? "";
   if (params.get("view") === "workspace") {
@@ -72,7 +86,10 @@ export function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const input: unknown = await request.json().catch(() => null);
   if (!input || typeof input !== "object") return invalid();
-  const body = input as Record<string, unknown>;
+  return withStorage("write", () => updateReferral(input as Record<string, unknown>));
+}
+
+function updateReferral(body: Record<string, unknown>) {
 
   if (body.action === "create") {
     if (!contains(partnerRoles, body.createdBy) || typeof body.linkBuilder !== "boolean") return invalid("Choose a demo partner role.");

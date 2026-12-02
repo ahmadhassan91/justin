@@ -41,6 +41,10 @@ Run the POS with Node.js 22.13 or newer. It uses the built-in SQLite module for 
 
 The app saves synthetic cases, account links, quotes, communications, and milestone history in a local SQLite database. Use `MORTGAGE_POS_DB` to set another file. A mobile browser can use the responsive POS and its web app manifest. All workspaces require a network connection. The prototype uses role-specific demo links and does not run account identity verification.
 
+### Hosted POS on Netlify
+
+Netlify deploys use the project's Netlify Database connection, supplied at runtime as `NETLIFY_DB_URL`. Netlify provisions and migrates the database on deployment using the migration under `netlify/database/migrations`. The hosted demo stores synthetic records only. Local development continues to use SQLite and does not copy its data into the hosted environment.
+
 ### Production inputs
 
 | Area | Required inputs |
