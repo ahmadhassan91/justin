@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { posRequest } from "@/lib/pos/client";
 import { eventLabels } from "@/lib/pos/language";
 import { connectors, milestones, partnerRoles, regions, staffRoles, type Milestone, type Partner, type Region, type Rules, type StaffRole } from "@/lib/pos/workflow";
@@ -68,8 +68,10 @@ function StartPreview() {
 function TeamWorkspace({ token }: { token: string }) {
   const [view, setView] = useState<Workspace>();
   const [selected, setSelected] = useState("");
+  const activityHeading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [feedbackReferral, setFeedbackReferral] = useState<string>();
   const [pending, setPending] = useState(false);
   const url = `/api/pos?view=workspace&token=${encodeURIComponent(token)}`;
 
@@ -81,10 +83,18 @@ function TeamWorkspace({ token }: { token: string }) {
     return () => controller.abort();
   }, [url]);
 
-  async function update(body: object | undefined, message?: string) {
+  useEffect(() => {
+    const heading = activityHeading.current;
+    if (!selected || !heading) return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "start" });
+  }, [selected]);
+
+  async function update(body: (Record<string, unknown> & { reference?: string }) | undefined, message?: string) {
     setPending(true);
     setError("");
     setFeedback("");
+    setFeedbackReferral(body?.reference);
     try {
       const response = await posRequest<Workspace>(body ? "/api/pos" : url, body ? { ...body, token } : undefined);
       setView(response);
@@ -103,6 +113,42 @@ function TeamWorkspace({ token }: { token: string }) {
   const referral = view.referrals.find(({ reference }) => reference === selected);
   const nextMilestone = referral?.milestone ? milestones[milestones.indexOf(referral.milestone) + 1] : milestones[0];
   const canManageLoans = view.role !== "regional-manager";
+  const activity = referral && <>
+    <h3 ref={activityHeading} id={`activity-heading-${referral.reference}`} tabIndex={-1}
+      className="mb-3 scroll-mt-24 text-lg font-semibold">Referral activity</h3>
+    {feedbackReferral === referral.reference && error && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {feedbackReferral === referral.reference && feedback && <p role="status" className="mb-3 rounded-lg bg-[#e4f4e9] p-3 text-sm text-[#205747]">{feedback}</p>}
+    <p className="mb-3 break-all text-xs text-[#49635a]">{referral.reference}</p>
+    {referral.status === "blend-handoff" && <p className="mb-3 text-sm text-[#49635a]">
+      The borrower sees the Blend handoff preview. This workspace records the routing in the referral activity.
+    </p>}
+    <ul className="space-y-2 text-sm">
+      {referral.timeline.map((item, index) => <li key={`${item.event}-${index}`} className="rounded-lg bg-[#f5f6f0] p-3">
+        <strong>{eventLabels[item.event]}</strong>
+        <p className="mt-1 text-[#49635a]">Preview queue · {item.channels.join(", ")}</p>
+      </li>)}
+    </ul>
+    {canManageLoans && nextMilestone && referral.status === "sample-letter" &&
+      <button type="button" className={`${button} mt-4`} disabled={pending}
+        onClick={() => update({ action: "milestone", reference: referral.reference, milestone: nextMilestone }, "Milestone saved and demo notifications queued.")}>
+        Mark {eventLabels[nextMilestone].toLowerCase()}
+      </button>}
+    {canManageLoans && <div className="mt-6 border-t border-[#dce6df] pt-5">
+      <h3 className="font-semibold">Borrower conversation</h3>
+      <p className="mt-1 text-sm text-[#49635a]">Simulated WhatsApp. Messages stay in this demo.</p>
+      <ul className="mt-3 space-y-2 text-sm">{referral.messages?.map((message, index) =>
+        <li key={`${message.at}-${index}`} className="rounded-lg bg-[#f5f6f0] p-3"><strong className="capitalize">{message.from}</strong> {message.text}</li>)}</ul>
+      <form className="mt-3 space-y-3" onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const text = new FormData(form).get("text");
+        if (await update({ action: "lender-message", reference: referral.reference, text }, "Demo message saved.")) form.reset();
+      }}>
+        <label className="block text-sm font-medium">Demo message<textarea className={field} name="text" maxLength={500} required /></label>
+        <button className={button} disabled={pending}>Save demo message</button>
+      </form>
+    </div>}
+  </>;
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -112,51 +158,32 @@ function TeamWorkspace({ token }: { token: string }) {
       </div>
       <button type="button" className={outline} onClick={() => update(undefined, "Workspace refreshed.")} disabled={pending}>Refresh workspace</button>
     </div>
-    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-    {feedback && <p role="status" className="rounded-lg bg-[#e4f4e9] p-3 text-sm text-[#205747]">{feedback}</p>}
+    {!feedbackReferral && error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {!feedbackReferral && feedback && <p role="status" className="rounded-lg bg-[#e4f4e9] p-3 text-sm text-[#205747]">{feedback}</p>}
 
     <Panel title="Prospective borrowers and referrals">
       {view.referrals.length === 0 ? <p className="text-sm text-[#49635a]">Create a referral in this region to see it here.</p> :
         <ul className="divide-y divide-[#dce6df]">
-          {view.referrals.map((item) => <li key={item.reference} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="min-w-0">
-              <p className="font-medium">Sample borrower · {eventLabels[item.milestone ?? item.status]}</p>
-              <p className="break-all text-xs text-[#49635a]">{item.region} · {item.createdBy} · {item.reference}</p>
-            </div>
-            <button type="button" className={outline} aria-pressed={selected === item.reference} onClick={() => setSelected(item.reference)}>View referral</button>
-          </li>)}
+          {view.referrals.map((item) => {
+            const isSelected = selected === item.reference;
+            const activityId = `referral-activity-${item.reference}`;
+            return <li key={item.reference} className="space-y-3 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium">Sample borrower · {eventLabels[item.milestone ?? item.status]}</p>
+                  <p className="break-all text-xs text-[#49635a]">{item.region} · {item.createdBy} · {item.reference}</p>
+                </div>
+                <button type="button" className={outline} aria-expanded={isSelected} aria-controls={activityId}
+                  onClick={() => setSelected(isSelected ? "" : item.reference)}>{isSelected ? "Hide referral" : "View referral"}</button>
+              </div>
+              <section id={activityId} aria-labelledby={isSelected ? `activity-heading-${item.reference}` : undefined}
+                hidden={!isSelected} className="rounded-xl border border-[#dce6df] bg-[#fafcf9] p-4 sm:p-5">
+                {isSelected && activity}
+              </section>
+            </li>;
+          })}
         </ul>}
     </Panel>
-
-    {referral && <Panel title="Referral activity">
-      <p className="mb-3 break-all text-xs text-[#49635a]">{referral.reference}</p>
-      <ul className="space-y-2 text-sm">
-        {referral.timeline.map((item, index) => <li key={`${item.event}-${index}`} className="rounded-lg bg-[#f5f6f0] p-3">
-          <strong>{eventLabels[item.event]}</strong>
-          <p className="mt-1 text-[#49635a]">Preview queue · {item.channels.join(", ")}</p>
-        </li>)}
-      </ul>
-      {canManageLoans && nextMilestone && referral.status === "sample-letter" &&
-        <button type="button" className={`${button} mt-4`} disabled={pending}
-          onClick={() => update({ action: "milestone", reference: referral.reference, milestone: nextMilestone }, "Milestone saved and demo notifications queued.")}>
-          Mark {eventLabels[nextMilestone].toLowerCase()}
-        </button>}
-      {canManageLoans && <div className="mt-6 border-t border-[#dce6df] pt-5">
-        <h3 className="font-semibold">Borrower conversation</h3>
-        <p className="mt-1 text-sm text-[#49635a]">Simulated WhatsApp. Messages stay in this demo.</p>
-        <ul className="mt-3 space-y-2 text-sm">{referral.messages?.map((message, index) =>
-          <li key={`${message.at}-${index}`} className="rounded-lg bg-[#f5f6f0] p-3"><strong className="capitalize">{message.from}</strong> {message.text}</li>)}</ul>
-        <form className="mt-3 space-y-3" onSubmit={async (event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          const text = new FormData(form).get("text");
-          if (await update({ action: "lender-message", reference: referral.reference, text }, "Demo message saved.")) form.reset();
-        }}>
-          <label className="block text-sm font-medium">Demo message<textarea className={field} name="text" maxLength={500} required /></label>
-          <button className={button} disabled={pending}>Save demo message</button>
-        </form>
-      </div>}
-    </Panel>}
 
     {view.role !== "loan-officer" && <Panel title="Regional partner accounts">
       <form className="grid gap-4 sm:grid-cols-3" onSubmit={async (event) => {
