@@ -14,6 +14,11 @@ const translations: Record<string, readonly [string, string]> = {
     "Demo de empréstimos para investimento com dados fictícios e regras ilustrativas.",
   ],
   "Create a referral": ["Crear un referido", "Criar indicação"],
+  "Help with {topic}": ["Ayuda sobre {topic}", "Ajuda sobre {topic}"],
+  "For the walkthrough, choose Realtor and East, leave the builder box checked, then click Create referral.": [
+    "Para seguir la guía, elige Agente inmobiliario y Este, deja marcada la opción de vincular al constructor y haz clic en Crear referido.",
+    "Para seguir o guia, selecione Corretor de imóveis e Leste, mantenha marcada a opção de vincular a construtora e clique em Criar indicação.",
+  ],
   "Create an invitation for a sample borrower and open partner tracking.": [
     "Crea una invitación para un prestatario ficticio y abre el seguimiento.",
     "Crie um convite para um mutuário fictício e abra o acompanhamento.",
@@ -28,6 +33,10 @@ const translations: Record<string, readonly [string, string]> = {
   "Create referral": ["Crear referido", "Criar indicação"],
   "Creating…": ["Creando…", "Criando…"],
   "Referral created": ["Referido creado", "Indicação criada"],
+  "Open Borrower intake first. It opens in a new tab so you can return here for the builder, partner, and Team workspace links.": [
+    "Abre primero Solicitud del prestatario. Se abre en otra pestaña para que puedas volver aquí y usar los enlaces del constructor, del socio y del equipo.",
+    "Abra primeiro Cadastro do mutuário. Ele abre em outra aba para que você possa voltar aqui e acessar os links da construtora, do parceiro e da equipe.",
+  ],
   Reference: ["Referencia", "Referência"],
   "Borrower intake": ["Solicitud del prestatario", "Cadastro do mutuário"],
   "Partner status": ["Estado para el socio", "Status para o parceiro"],
@@ -71,9 +80,13 @@ const translations: Record<string, readonly [string, string]> = {
     "Consulta el estado del referido y descarga la carta de ejemplo cuando esté lista.",
     "Confira o status da indicação e baixe a carta de exemplo quando estiver pronta.",
   ],
-  "Edit the sample property and loan amounts to try a scenario.": [
-    "Edita los importes de la propiedad y del préstamo de ejemplo para probar un escenario.",
-    "Edite os valores de exemplo do imóvel e do empréstimo para testar um cenário.",
+  "Use the prefilled amounts to follow the walkthrough. You can also edit them to try another scenario.": [
+    "Usa los importes precargados para seguir la guía. También puedes editarlos para probar otro escenario.",
+    "Use os valores preenchidos para seguir o guia. Você também pode alterá-los para testar outro cenário.",
+  ],
+  "Keep Signature Expanded and Rental investment to try the sample pre-approval. Choose Primary residence to preview the standard application handoff.": [
+    "Conserva Signature Expanded e Inversión para alquiler para probar la preaprobación de ejemplo. Elige Residencia principal para ver el traspaso a la solicitud estándar.",
+    "Mantenha Signature Expanded e Investimento para locação para testar a pré-aprovação de exemplo. Selecione Residência principal para ver a prévia do encaminhamento à solicitação padrão.",
   ],
   "Loan product": ["Producto hipotecario", "Produto de crédito"],
   "Signature Expanded · Foreign national BPL": ["Signature Expanded · Préstamo de inversión para extranjeros", "Signature Expanded · Crédito para investidores estrangeiros"],
@@ -92,10 +105,22 @@ const translations: Record<string, readonly [string, string]> = {
   "Sample borrower confirms funds for closing": ["El prestatario ficticio confirma los fondos para el cierre", "O mutuário fictício confirma os recursos para o fechamento"],
   "This scenario requires a credit review": ["Este escenario requiere una revisión de crédito", "Este cenário exige análise de crédito"],
   "Review demo scenario": ["Revisar el escenario de prueba", "Revisar cenário de demonstração"],
+  "For the sample pre-approval, check Sample borrower confirms funds for closing above. Then click Review demo scenario.": [
+    "Para la preaprobación de ejemplo, marca arriba El prestatario ficticio confirma los fondos para el cierre. Luego haz clic en Revisar el escenario de prueba.",
+    "Para a pré-aprovação de exemplo, marque acima O mutuário fictício confirma os recursos para o fechamento. Depois clique em Revisar cenário de demonstração.",
+  ],
+  "Click Review demo scenario to see the standard application handoff preview.": [
+    "Haz clic en Revisar el escenario de prueba para ver el traspaso a la solicitud estándar.",
+    "Clique em Revisar cenário de demonstração para ver a prévia do encaminhamento à solicitação padrão.",
+  ],
   "Submitting…": ["Enviando…", "Enviando…"],
   "Awaiting borrower intake": ["A la espera de la solicitud", "Aguardando cadastro do mutuário"],
   "The borrower can open their invitation and submit a demo scenario.": ["El prestatario puede abrir su invitación y enviar un escenario de prueba.", "O mutuário pode abrir o convite e enviar um cenário de demonstração."],
   "Sample pre-approval ready": ["Preaprobación de ejemplo lista", "Pré-aprovação de exemplo pronta"],
+  "Click Download sample PDF to see the sample letter. To try the builder view, return to the referral links and open Linked builder view.": [
+    "Haz clic en Descargar PDF de ejemplo para ver la carta. Para probar la vista del constructor, vuelve a los enlaces del referido y abre Vista del constructor vinculado.",
+    "Clique em Baixar PDF de exemplo para ver a carta. Para testar a visão da construtora, volte aos links da indicação e abra Visão da construtora vinculada.",
+  ],
   "The scenario passed the illustrative rental income and closing funds checks.": ["El escenario superó las comprobaciones de ejemplo de alquiler y fondos para el cierre.", "O cenário passou nas verificações ilustrativas de aluguel e recursos para o fechamento."],
   "Continue in Blend": ["Continuar en Blend", "Continuar no Blend"],
   "This scenario follows the standard application flow in Blend, with Encompass downstream.": [
@@ -103,7 +128,15 @@ const translations: Record<string, readonly [string, string]> = {
     "Este cenário segue a solicitação padrão no Blend, com o Encompass na etapa seguinte.",
   ],
   "Handoff preview. No live destination is configured.": ["Vista previa del traspaso. No se configuró un destino real.", "Prévia de encaminhamento. Nenhum destino real foi configurado."],
+  "This result previews the standard application handoff. Return to Mortgage POS and create another referral to try a different scenario.": [
+    "Este resultado muestra el traspaso a la solicitud estándar. Vuelve a Portal hipotecario y crea otro referido para probar un escenario distinto.",
+    "Este resultado mostra uma prévia do encaminhamento à solicitação padrão. Volte ao Portal de hipotecas e crie outra indicação para testar um cenário diferente.",
+  ],
   "Loan officer review": ["Revisión por un asesor hipotecario", "Análise por um agente de crédito"],
+  "This sample needs loan officer review. From the referral links, select Find this referral in Team workspace.": [
+    "Este ejemplo requiere la revisión de un asesor hipotecario. En los enlaces del referido, elige Buscar este referido en el espacio del equipo.",
+    "Este exemplo exige análise de um agente de crédito. Nos links da indicação, selecione Encontrar esta indicação na área da equipe.",
+  ],
   "The scenario needs review against the demo rules for rent, down payment, and closing funds.": [
     "El escenario requiere una revisión conforme a las reglas de ejemplo de alquiler, pago inicial y fondos de cierre.",
     "O cenário precisa ser analisado conforme as regras de exemplo de aluguel, entrada e recursos para o fechamento.",

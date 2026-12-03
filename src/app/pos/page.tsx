@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Building2, FileText, Link2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { HelpTip } from "@/components/pos/HelpTip";
 import { formatUsd, needsStandardHandoff, sampleScenario, type ReferralStatus, type Scenario } from "@/lib/pos/scenario";
 import { posRequest as request } from "@/lib/pos/client";
 import { eventLabels, language, languages, translate, type Language } from "@/lib/pos/language";
@@ -49,6 +50,11 @@ const statuses: Record<ReferralStatus, { title: string; detail: string }> = {
   "blend-handoff": { title: "Continue in Blend", detail: "This scenario follows the standard application flow in Blend, with Encompass downstream." },
   review: { title: "Loan officer review", detail: "The scenario needs review against the demo rules for rent, down payment, and closing funds." },
 };
+const outcomeHelp: Partial<Record<ReferralStatus, string>> = {
+  "sample-letter": "Click Download sample PDF to see the sample letter. To try the builder view, return to the referral links and open Linked builder view.",
+  "blend-handoff": "This result previews the standard application handoff. Return to Mortgage POS and create another referral to try a different scenario.",
+  review: "This sample needs loan officer review. From the referral links, select Find this referral in Team workspace.",
+};
 
 function useLanguage() {
   const locale = language(useSearchParams().get("lang"));
@@ -57,6 +63,11 @@ function useLanguage() {
 
 function Section({ children }: { children: ReactNode }) {
   return <section className="space-y-6 rounded-[1.5rem] border border-[#dce6df] bg-white p-5 shadow-[0_12px_45px_-30px_#123d3566] sm:p-8">{children}</section>;
+}
+
+function FlowHelp({ topic, help }: { topic: string; help: string }) {
+  const { t } = useLanguage();
+  return <HelpTip label={t("Help with {topic}").replace("{topic}", t(topic))}>{t(help)}</HelpTip>;
 }
 
 function ErrorMessage({ message }: { message: string }) {
@@ -141,7 +152,10 @@ function CreateReferral() {
     <Section>
       {created ? <>
         <div>
-          <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Referral created")}</h2>
+          <div className="relative flex items-center gap-1">
+            <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Referral created")}</h2>
+            <FlowHelp topic="Referral created" help="Open Borrower intake first. It opens in a new tab so you can return here for the builder, partner, and Team workspace links." />
+          </div>
           <p className="mt-1 break-all text-sm text-[#49635a]">{t("Reference")} {created.reference}</p>
         </div>
         <InvitationLink label="Borrower intake" token={created.borrowerToken} featured
@@ -164,7 +178,10 @@ function CreateReferral() {
         </div>
       </> : <>
         <div>
-          <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Create a referral")}</h2>
+          <div className="relative flex items-center gap-1">
+            <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Create a referral")}</h2>
+            <FlowHelp topic="Create a referral" help="For the walkthrough, choose Realtor and East, leave the builder box checked, then click Create referral." />
+          </div>
           <p className="mt-1 text-sm text-[#49635a]">{t("Create an invitation for a sample borrower and open partner tracking.")}</p>
         </div>
         <form onSubmit={create} className="space-y-5">
@@ -224,8 +241,11 @@ function BorrowerIntake({ token, onSubmit }: { token: string; onSubmit: (view: R
   return (
     <Section>
       <div>
-        <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Borrower intake")}</h2>
-        <p className="mt-1 text-sm text-[#49635a]">{t("Edit the sample property and loan amounts to try a scenario.")}</p>
+        <div className="relative flex items-center gap-1">
+          <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Borrower intake")}</h2>
+          <FlowHelp topic="Borrower intake" help="Keep Signature Expanded and Rental investment to try the sample pre-approval. Choose Primary residence to preview the standard application handoff." />
+        </div>
+        <p className="mt-1 text-sm text-[#49635a]">{t("Use the prefilled amounts to follow the walkthrough. You can also edit them to try another scenario.")}</p>
       </div>
       <form onSubmit={submit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -272,7 +292,12 @@ function BorrowerIntake({ token, onSubmit }: { token: string; onSubmit: (view: R
           {t("This scenario requires a credit review")}
         </label>
         <ErrorMessage message={error} />
-        <button className={primary} disabled={pending}>{t(pending ? "Submitting…" : "Review demo scenario")} <ArrowRight aria-hidden="true" className="size-4" /></button>
+        <div className="relative flex flex-wrap items-center gap-1">
+          <button className={primary} disabled={pending}>{t(pending ? "Submitting…" : "Review demo scenario")} <ArrowRight aria-hidden="true" className="size-4" /></button>
+          <FlowHelp topic="Review demo scenario" help={standardMortgage
+            ? "Click Review demo scenario to see the standard application handoff preview."
+            : "For the sample pre-approval, check Sample borrower confirms funds for closing above. Then click Review demo scenario."} />
+        </div>
       </form>
     </Section>
   );
@@ -393,6 +418,7 @@ function ReferralStatusView({ token }: { token: string }) {
   </>;
 
   const status = statuses[view.status];
+  const help = outcomeHelp[view.status];
   const statusTone = {
     invited: "bg-[#edf4ed] text-[#205747]",
     "sample-letter": "bg-[#e4f4e9] text-[#205747]",
@@ -404,7 +430,10 @@ function ReferralStatusView({ token }: { token: string }) {
     <Section>
       <p className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusTone}`}>{t({ borrower: "Borrower view", realtor: "Realtor view", builder: "Builder view" }[view.role])}</p>
       <div aria-live="polite">
-        <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t(status.title)}</h2>
+        <div className="relative flex items-center gap-1">
+          <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t(status.title)}</h2>
+          {help && <FlowHelp topic={status.title} help={help} />}
+        </div>
         <p className="mt-2 text-[#49635a]">{t(view.role === "borrower" || view.status === "invited" || view.status === "blend-handoff"
           ? status.detail
           : "Track the referral and access the sample letter when it is available.")}</p>

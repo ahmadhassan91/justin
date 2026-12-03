@@ -1,9 +1,9 @@
 "use client";
 
-import { HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { HelpTip } from "@/components/pos/HelpTip";
 import { posRequest } from "@/lib/pos/client";
 import { eventLabels } from "@/lib/pos/language";
 import { connectors, milestones, partnerRoles, regions, staffRoles, type Milestone, type Partner, type Region, type Rules, type StaffRole } from "@/lib/pos/workflow";
@@ -26,35 +26,11 @@ type Workspace = {
   rules: Rules;
 };
 
-function HelpTip({ label, children }: { label: string; children: string }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-
-  return <>
-    <button type="button" aria-label={`Help with ${label}`} aria-expanded={open} aria-controls={id} aria-describedby={open ? id : undefined}
-      onClick={(event) => {
-        event.currentTarget.focus({ preventScroll: true });
-        setOpen((shown) => !shown);
-      }}
-      onBlur={() => setOpen(false)}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
-      }}
-      className="inline-grid size-11 shrink-0 place-items-center rounded-full text-[#205747] hover:bg-[#edf4ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#205747]">
-      <HelpCircle className="size-[18px]" aria-hidden="true" />
-    </button>
-    <span id={id} hidden={!open} role="status"
-      className="absolute left-0 top-full z-10 w-72 max-w-full rounded-xl border border-[#205747] bg-[#123d35] p-3 text-sm leading-relaxed text-white shadow-lg">
-      {children}
-    </span>
-  </>;
-}
-
 function Panel({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return <section className={panel}>
     <div className="relative mb-4 flex items-center gap-1">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      {help && <HelpTip label={title}>{help}</HelpTip>}
+      {help && <HelpTip label={`Help with ${title}`}>{help}</HelpTip>}
     </div>
     {children}
   </section>;
@@ -86,7 +62,7 @@ function WorkspaceNavigation({ reference, region, currentRole }: { reference: st
   if (currentRole) return <nav id="workspace-roles" aria-label="Demo workspaces" tabIndex={-1} className={panel}>
     <div className="relative flex items-center gap-1">
       <h2 className="text-lg font-semibold">Switch workspace</h2>
-      <HelpTip label="team roles">{roleHelp}</HelpTip>
+      <HelpTip label="Help with team roles">{roleHelp}</HelpTip>
     </div>
     <p className="mb-4 mt-1 text-sm text-[#49635a]">Choose a role to open its workspace. Your demo region stays selected.</p>
     <ul className="grid gap-2 sm:grid-cols-3">
@@ -185,7 +161,7 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
     <div className="relative flex items-center gap-1">
       <h3 ref={activityHeading} id={`activity-heading-${referral.reference}`} tabIndex={-1}
         className="scroll-mt-6 text-lg font-semibold">Referral activity</h3>
-      <HelpTip label="referral activity">Preview queue shows which systems would get an update for each milestone. WhatsApp, CRM, and email updates stay inside the demo.</HelpTip>
+      <HelpTip label="Help with referral activity">Preview queue shows which systems would get an update for each milestone. WhatsApp, CRM, and email updates stay inside the demo.</HelpTip>
     </div>
     <div className="mb-3 flex flex-wrap gap-x-5">
       <button type="button" className="min-h-11 text-sm font-semibold text-[#205747] underline underline-offset-4"
@@ -249,7 +225,7 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
         <div className="min-w-0 flex-1 basis-64">
           <div className="relative flex items-center gap-1">
             <label htmlFor="team-referral-search" className="text-sm font-medium">Find a referral</label>
-            <HelpTip label="finding a referral">Paste the reference from your referral links, or try a status like “Under contract.” Select View referral on the matching row to open its activity.</HelpTip>
+            <HelpTip label="Help with finding a referral">Paste the reference from your referral links, or try a status like “Under contract.” Select View referral on the matching row to open its activity.</HelpTip>
           </div>
           <input id="team-referral-search" ref={referralSearch} type="search" className={field} placeholder="Search by reference, status, or region"
             value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
