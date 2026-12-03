@@ -96,7 +96,7 @@ function CreateReferral() {
   const receiptReference = useSearchParams().get("created");
   const savedLinks = useSyncExternalStore(subscribeToReferralLinks, () => readReferralLinks(receiptReference), emptyReferralLinks);
   const [role, setRole] = useState<Partner>("realtor");
-  const [newLinks, setNewLinks] = useState<ReferralLinks>();
+  const [newLinks, setNewLinks] = useState<{ receipt: ReferralLinks; canReturn: boolean }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -107,8 +107,8 @@ function CreateReferral() {
   } catch {
     // A missing or invalid browser receipt leaves the referral form available.
   }
-  const created = newLinks ?? restoredLinks;
-  const canReturnToLinks = Boolean(created && created.reference === receiptReference);
+  const created = newLinks?.receipt ?? restoredLinks;
+  const canReturnToLinks = newLinks?.canReturn ?? Boolean(restoredLinks);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -121,13 +121,15 @@ function CreateReferral() {
         action: "create", createdBy: role, linkBuilder: data.has("linkBuilder"), region,
       });
       const receipt = { ...links, region };
+      let canReturn = false;
       try {
         sessionStorage.setItem(`${referralLinksKey}:${receipt.reference}`, JSON.stringify(receipt));
-        router.replace(`/pos?${new URLSearchParams({ lang: locale, created: links.reference })}`, { scroll: false });
+        window.history.replaceState(null, "", `/pos?${new URLSearchParams({ lang: locale, created: links.reference })}`);
+        canReturn = true;
       } catch {
         // The referral remains available on this page if browser storage is disabled.
       }
-      setNewLinks(receipt);
+      setNewLinks({ receipt, canReturn });
     } catch (cause) {
       setError(String((cause as Error).message));
     } finally {
