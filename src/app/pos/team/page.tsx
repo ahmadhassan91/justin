@@ -31,7 +31,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   </section>;
 }
 
-function StartPreview() {
+function StartPreview({ reference, region }: { reference: string; region: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +43,9 @@ function StartPreview() {
     setError("");
     try {
       const { token } = await posRequest<{ token: string }>("/api/pos", { action: "start-staff", role: data.get("role"), region: data.get("region") });
-      router.push(`/pos/team?token=${encodeURIComponent(token)}`);
+      const params = new URLSearchParams({ token, region: String(data.get("region")) });
+      if (reference) params.set("referral", reference);
+      router.push(`/pos/team?${params}`);
     } catch (cause) {
       setError((cause as Error).message);
       setPending(false);
@@ -57,7 +59,7 @@ function StartPreview() {
         <select name="role" className={field}>{staffRoles.map((role) => <option key={role} value={role}>{staffNames[role]}</option>)}</select>
       </label>
       <label className="text-sm font-medium">Demo region
-        <select name="region" className={field}>{regions.map((region) => <option key={region}>{region}</option>)}</select>
+        <select name="region" className={field} defaultValue={region}>{regions.map((region) => <option key={region}>{region}</option>)}</select>
       </label>
       {error && <p role="alert" className="text-sm text-red-800 sm:col-span-2">{error}</p>}
       <div><button className={button} disabled={pending}>{pending ? "Opening…" : "Open workspace"}</button></div>
@@ -65,9 +67,10 @@ function StartPreview() {
   </Panel>;
 }
 
-function TeamWorkspace({ token }: { token: string }) {
+function TeamWorkspace({ token, reference }: { token: string; reference: string }) {
   const [view, setView] = useState<Workspace>();
   const [selected, setSelected] = useState("");
+  const [search, setSearch] = useState(reference);
   const activityHeading = useRef<HTMLHeadingElement>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -110,7 +113,12 @@ function TeamWorkspace({ token }: { token: string }) {
 
   if (!view) return <p role={error ? "alert" : "status"}>{error || "Loading workspace…"}</p>;
 
-  const referral = view.referrals.find(({ reference }) => reference === selected);
+  const query = search.trim().toLowerCase();
+  const matchingReferrals = view.referrals.filter((item) =>
+    [item.reference, item.region, item.createdBy, eventLabels[item.milestone ?? item.status]]
+      .some((value) => value?.toLowerCase().includes(query)),
+  );
+  const referral = matchingReferrals.find(({ reference }) => reference === selected);
   const nextMilestone = referral?.milestone ? milestones[milestones.indexOf(referral.milestone) + 1] : milestones[0];
   const canManageLoans = view.role !== "regional-manager";
   const activity = referral && <>
@@ -162,9 +170,17 @@ function TeamWorkspace({ token }: { token: string }) {
     {!feedbackReferral && feedback && <p role="status" className="rounded-lg bg-[#e4f4e9] p-3 text-sm text-[#205747]">{feedback}</p>}
 
     <Panel title="Prospective borrowers and referrals">
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <label className="min-w-0 flex-1 basis-64 text-sm font-medium">Find a referral
+          <input type="search" className={field} placeholder="Search by reference, status, or region"
+            value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+        </label>
+        {search && <button type="button" className={outline} onClick={() => setSearch("")}>Clear search</button>}
+      </div>
       {view.referrals.length === 0 ? <p className="text-sm text-[#49635a]">Create a referral in this region to see it here.</p> :
+        matchingReferrals.length === 0 ? <p role="status" className="text-sm text-[#49635a]">No referrals match this search.</p> :
         <ul className="divide-y divide-[#dce6df]">
-          {view.referrals.map((item) => {
+          {matchingReferrals.map((item) => {
             const isSelected = selected === item.reference;
             const activityId = `referral-activity-${item.reference}`;
             return <li key={item.reference} className="space-y-3 py-3">
@@ -232,18 +248,23 @@ function TeamWorkspace({ token }: { token: string }) {
 }
 
 export default function TeamPage() {
-  const token = useSearchParams().get("token");
+  const search = useSearchParams();
+  const token = search.get("token");
+  const reference = search.get("referral") ?? "";
+  const region = search.get("region") === "West" ? "West" : "East";
+  const switchRole = new URLSearchParams({ region });
+  if (reference) switchRole.set("referral", reference);
   return <main className="min-h-screen bg-[#f5f6f0] px-5 py-6 text-[#142e28] sm:p-8">
     <div className="mx-auto max-w-5xl space-y-6">
       <nav className="flex flex-wrap gap-4 text-sm font-semibold text-[#205747]">
         <Link href="/pos">← Mortgage POS</Link>
-        {token && <Link href="/pos/team">Switch demo role</Link>}
+        {token && <Link href={`/pos/team?${switchRole}`}>Switch demo role</Link>}
       </nav>
       <header className="mortgage-hero rounded-[1.5rem] p-7 text-white sm:p-9">
         <h1 className="font-serif text-4xl sm:text-5xl">Team workspace</h1>
         <p className="mt-3 text-sm text-[#d4e6dc]">Manage sample referrals, partners, products, and milestones.</p>
       </header>
-      {token ? <TeamWorkspace key={token} token={token} /> : <StartPreview />}
+      {token ? <TeamWorkspace key={token} token={token} reference={reference} /> : <StartPreview reference={reference} region={region} />}
     </div>
   </main>;
 }

@@ -31,6 +31,22 @@ const translations: Record<string, readonly [string, string]> = {
   Reference: ["Referencia", "Referência"],
   "Borrower intake": ["Solicitud del prestatario", "Cadastro do mutuário"],
   "Partner status": ["Estado para el socio", "Status para o parceiro"],
+  "Start here to enter the property figures and review the loan scenario.": [
+    "Empieza aquí para ingresar los datos de la propiedad y revisar el escenario del préstamo.",
+    "Comece aqui para informar os valores do imóvel e revisar o cenário do empréstimo.",
+  ],
+  "Track the referral as the referring partner.": [
+    "Sigue el referido como socio que hizo la recomendación.",
+    "Acompanhe a indicação como parceiro responsável.",
+  ],
+  "See the builder’s limited view and download the sample letter when ready.": [
+    "Consulta la vista limitada del constructor y descarga la carta de ejemplo cuando esté lista.",
+    "Veja a visão limitada da construtora e baixe a carta de exemplo quando estiver pronta.",
+  ],
+  "Find this referral in Team workspace": [
+    "Buscar este referido en el espacio del equipo",
+    "Encontrar esta indicação na área da equipe",
+  ],
   "Linked builder view": ["Vista del constructor vinculado", "Visão da construtora vinculada"],
   "Create another referral": ["Crear otro referido", "Criar outra indicação"],
   "Copy link": ["Copiar enlace", "Copiar link"],

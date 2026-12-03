@@ -52,7 +52,7 @@ function ErrorMessage({ message }: { message: string }) {
   return message ? <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{t(message)}</p> : null;
 }
 
-function InvitationLink({ label, token }: { label: string; token: string }) {
+function InvitationLink({ label, token, hint, featured = false }: { label: string; token: string; hint?: string; featured?: boolean }) {
   const { locale, t } = useLanguage();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const path = `/pos?token=${encodeURIComponent(token)}&lang=${locale}`;
@@ -66,8 +66,13 @@ function InvitationLink({ label, token }: { label: string; token: string }) {
     }
   }
 
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce6df] bg-[#fafcf9] px-4 py-3">
-    <a href={path} target="_blank" rel="noreferrer" className="font-semibold text-[#205747] underline underline-offset-4">{t(label)}</a>
+  return <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce6df] px-4 py-3 ${featured ? "bg-[#edf4ed]" : "bg-[#fafcf9]"}`}>
+    <div className="min-w-0 flex-1 basis-48">
+      <a href={path} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 font-semibold text-[#205747] underline underline-offset-4">
+        {t(label)} <ArrowRight aria-hidden="true" className="size-4" />
+      </a>
+      {hint && <p className="mt-1 text-sm text-[#49635a]">{t(hint)}</p>}
+    </div>
     <button type="button" onClick={copy} className={secondary} aria-label={`${t("Copy link")} · ${t(label)}`}>{t(copyState === "copied" ? "Copied" : "Copy link")}</button>
     {copyState === "failed" && <p role="status" className="w-full text-sm text-[#49635a]">{t("Open the link to copy its address from the browser.")}</p>}
   </div>;
@@ -76,7 +81,7 @@ function InvitationLink({ label, token }: { label: string; token: string }) {
 function CreateReferral() {
   const { t } = useLanguage();
   const [role, setRole] = useState<Partner>("realtor");
-  const [created, setCreated] = useState<CreatedReferral>();
+  const [created, setCreated] = useState<CreatedReferral & { region: string }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -86,9 +91,11 @@ function CreateReferral() {
     setPending(true);
     setError("");
     try {
-      setCreated(await request<CreatedReferral>("/api/pos", {
-        action: "create", createdBy: role, linkBuilder: data.has("linkBuilder"), region: data.get("region"),
-      }));
+      const region = String(data.get("region"));
+      const links = await request<CreatedReferral>("/api/pos", {
+        action: "create", createdBy: role, linkBuilder: data.has("linkBuilder"), region,
+      });
+      setCreated({ ...links, region });
     } catch (cause) {
       setError(String((cause as Error).message));
     } finally {
@@ -103,10 +110,17 @@ function CreateReferral() {
           <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Referral created")}</h2>
           <p className="mt-1 break-all text-sm text-[#49635a]">{t("Reference")} {created.reference}</p>
         </div>
-        <InvitationLink label="Borrower intake" token={created.borrowerToken} />
-        <InvitationLink label="Partner status" token={created.partnerToken} />
-        {created.builderToken && <InvitationLink label="Linked builder view" token={created.builderToken} />}
-        <button type="button" onClick={() => setCreated(undefined)} className={secondary}>{t("Create another referral")}</button>
+        <InvitationLink label="Borrower intake" token={created.borrowerToken} featured
+          hint="Start here to enter the property figures and review the loan scenario." />
+        <InvitationLink label="Partner status" token={created.partnerToken}
+          hint="Track the referral as the referring partner." />
+        {created.builderToken && <InvitationLink label="Linked builder view" token={created.builderToken}
+          hint="See the builder’s limited view and download the sample letter when ready." />}
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/pos/team?${new URLSearchParams({ referral: created.reference, region: created.region })}`}
+            target="_blank" rel="noreferrer" className={secondary}>{t("Find this referral in Team workspace")}</Link>
+          <button type="button" onClick={() => setCreated(undefined)} className={secondary}>{t("Create another referral")}</button>
+        </div>
       </> : <>
         <div>
           <h2 className="text-[1.8rem] leading-tight font-semibold tracking-tight">{t("Create a referral")}</h2>
