@@ -53,8 +53,8 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const params = new URLSearchParams(searchParams.toString());
     params.set("role", newRole);
     
-    // If we're on the demo login page, go to the dashboard
-    if (pathname === "/demo") {
+    // Open the dashboard after choosing an operations role
+    if (pathname === "/operations-demo") {
       router.push(`/dashboard?role=${newRole}`);
     } else {
       router.push(`${pathname}?${params.toString()}`);

@@ -13,7 +13,7 @@ export default function AppLayoutWrapper({ children }: AppLayoutWrapperProps) {
   const pathname = usePathname();
 
   // Pages that do not get the application shell
-  const isDemoPortal = pathname === "/demo" || pathname === "/" || pathname === "/pos" || pathname.startsWith("/pos/");
+  const isDemoPortal = pathname === "/operations-demo" || pathname === "/pos" || pathname.startsWith("/pos/");
 
   if (isDemoPortal) {
     return <>{children}</>;

@@ -7,7 +7,6 @@ export function language(value: string | null | undefined): Language {
 
 const translations: Record<string, readonly [string, string]> = {
   "Mortgage POS": ["Portal hipotecario", "Portal de hipotecas"],
-  "Operations demo": ["Demo de operaciones", "Demo de operações"],
   "Team workspace": ["Espacio del equipo", "Área da equipe"],
   "Partner referrals & pre-approval": ["Referidos y preaprobación", "Indicações e pré-aprovação"],
   "Business-purpose loan demo using synthetic data and illustrative rules.": [

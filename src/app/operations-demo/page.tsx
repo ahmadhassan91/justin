@@ -24,7 +24,7 @@ interface RoleCard {
   focusAreas: string[];
 }
 
-export default function DemoPage() {
+export default function OperationsDemoPage() {
   const { changeRole } = useRole();
 
   const cards: RoleCard[] = [

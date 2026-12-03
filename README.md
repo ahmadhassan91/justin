@@ -25,13 +25,13 @@ npm install --legacy-peer-deps
 npm run dev
 ```
 
-Open [http://localhost:3000/demo](http://localhost:3000/demo) in your browser to access the interactive role selector entry portal.
+Open [the POS demo](http://localhost:3000/demo) for the referral and pre-approval walkthrough. The earlier internal role selector is available under [Operations demo](http://localhost:3000/operations-demo).
 
 ---
 
 ## Mortgage POS demo
 
-Run the POS with Node.js 22.13 or newer. It uses the built-in SQLite module for demo records. Open [the POS](http://localhost:3000/pos) or select the POS link from the operations demo. Use the language selector to try the English, Spanish, and Portuguese referral and borrower flow. Sample letters are available in all three languages.
+Run the POS with Node.js 22.13 or newer. It uses the built-in SQLite module for demo records. Open [the POS](http://localhost:3000/pos) directly or use the main demo link. Use the language selector to try the English, Spanish, and Portuguese referral and borrower flow. Sample letters are available in all three languages.
 
 1. Create a realtor or builder referral in a demo region. Open the borrower invitation. Keep the sample investment figures and confirm available closing funds to generate a sample PDF.
 2. Open the builder view to check the status and sample letter. Open the borrower invitation to link another partner and try the chatbot. In borrower communications, grant or revoke the realtor's conversation access.
@@ -76,7 +76,7 @@ NEXT_PUBLIC_DEMO_MODE=true
 Use this structured walkthrough to demonstrate the application to stakeholders within 7-10 minutes:
 
 ### Scene 1: Management Dashboard Overview
-1. Open [http://localhost:3000/demo](http://localhost:3000/demo) and click **Management & Operations**.
+1. Open [the operations demo](http://localhost:3000/operations-demo) and click **Management & Operations**.
 2. Notice the high-level KPIs representing the organization: 128 active files, $48.6M volume, 9 stagnant files.
 3. Read the dark **AI Management Brief** banner, showing that missing document collection represents 44% of delay bottlenecks.
 

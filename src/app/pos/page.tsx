@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Building2, FileText, Link2 } from "lucide-react";
+import { ArrowRight, Building2, FileText, Link2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { formatUsd, needsStandardHandoff, sampleScenario, type ReferralStatus, type Scenario } from "@/lib/pos/scenario";
@@ -421,9 +421,6 @@ export default function PosPage() {
               {Object.entries(languages).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
             {!token && <Link href="/pos/team" className={secondary}>{t("Team workspace")}</Link>}
-            <Link href="/demo" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#dce6df] px-3.5 text-sm font-semibold text-[#244b40] transition-colors hover:bg-[#edf4ed]">
-              {t("Operations demo")} <ArrowUpRight aria-hidden="true" className="size-4" />
-            </Link>
           </div>
         </nav>
       </header>
