@@ -21,7 +21,7 @@ export function HelpTip({ label, children }: { label: string; children: string }
       <HelpCircle className="size-[18px]" aria-hidden="true" />
     </button>
     <span id={id} hidden={!open} role="status"
-      className="absolute left-0 top-full z-10 w-72 max-w-full rounded-xl border border-[#205747] bg-[#123d35] p-3 text-sm leading-relaxed text-white shadow-lg">
+      className="pointer-events-none absolute left-0 top-full z-10 w-72 max-w-full rounded-xl border border-[#205747] bg-[#123d35] p-3 text-sm leading-relaxed text-white shadow-lg">
       {children}
     </span>
   </>;
