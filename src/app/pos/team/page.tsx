@@ -1,8 +1,9 @@
 "use client";
 
+import { HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { posRequest } from "@/lib/pos/client";
 import { eventLabels } from "@/lib/pos/language";
 import { connectors, milestones, partnerRoles, regions, staffRoles, type Milestone, type Partner, type Region, type Rules, type StaffRole } from "@/lib/pos/workflow";
@@ -12,6 +13,7 @@ const button = "inline-flex min-h-11 items-center rounded-full bg-[#123d35] px-4
 const field = "mt-2 min-h-11 w-full rounded-lg border border-[#c5d5ce] bg-[#fbfcfa] px-3 py-2";
 const outline = "min-h-11 rounded-full border border-[#c5d5ce] px-4 py-2 text-sm font-semibold text-[#123d35] hover:bg-[#edf4ed] disabled:opacity-50";
 const staffNames: Record<StaffRole, string> = { administrator: "Administrator", "regional-manager": "Regional manager", "loan-officer": "Loan officer" };
+const roleHelp = "Loan officers review referrals and update milestones. Regional managers review their region’s referrals and manage partner accounts. Administrators can see all regions and edit the demo loan rules.";
 
 type Activity = { event: string; at: string; channels: string[] };
 type Message = { from: "lender" | "borrower"; text: string; at: string };
@@ -24,9 +26,36 @@ type Workspace = {
   rules: Rules;
 };
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+function HelpTip({ label, children }: { label: string; children: string }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+
+  return <>
+    <button type="button" aria-label={`Help with ${label}`} aria-expanded={open} aria-controls={id} aria-describedby={open ? id : undefined}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen((shown) => !shown);
+      }}
+      onBlur={() => setOpen(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setOpen(false);
+      }}
+      className="inline-grid size-11 shrink-0 place-items-center rounded-full text-[#205747] hover:bg-[#edf4ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#205747]">
+      <HelpCircle className="size-[18px]" aria-hidden="true" />
+    </button>
+    <span id={id} hidden={!open} role="status"
+      className="absolute left-0 top-full z-10 w-72 max-w-full rounded-xl border border-[#205747] bg-[#123d35] p-3 text-sm leading-relaxed text-white shadow-lg">
+      {children}
+    </span>
+  </>;
+}
+
+function Panel({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return <section className={panel}>
-    <h2 className="mb-4 text-xl font-semibold tracking-tight">{title}</h2>
+    <div className="relative mb-4 flex items-center gap-1">
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      {help && <HelpTip label={title}>{help}</HelpTip>}
+    </div>
     {children}
   </section>;
 }
@@ -55,7 +84,10 @@ function WorkspaceNavigation({ reference, region, currentRole }: { reference: st
   }
 
   if (currentRole) return <nav id="workspace-roles" aria-label="Demo workspaces" tabIndex={-1} className={panel}>
-    <h2 className="text-lg font-semibold">Switch workspace</h2>
+    <div className="relative flex items-center gap-1">
+      <h2 className="text-lg font-semibold">Switch workspace</h2>
+      <HelpTip label="team roles">{roleHelp}</HelpTip>
+    </div>
     <p className="mb-4 mt-1 text-sm text-[#49635a]">Choose a role to open its workspace. Your demo region stays selected.</p>
     <ul className="grid gap-2 sm:grid-cols-3">
       {staffRoles.map((role) => <li key={role}>
@@ -79,7 +111,7 @@ function WorkspaceNavigation({ reference, region, currentRole }: { reference: st
   }
 
   const defaultRole = staffRoles.find((role) => role === search.get("role"));
-  return <Panel title="Choose a demo workspace">
+  return <Panel title="Choose a demo workspace" help={roleHelp}>
     <p className="mb-5 text-sm text-[#49635a]">Select a team role and region. You can switch roles from inside the workspace.</p>
     <form onSubmit={start} className="grid gap-4 sm:grid-cols-2">
       <label className="text-sm font-medium">Team role
@@ -150,8 +182,11 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
   const nextMilestone = referral?.milestone ? milestones[milestones.indexOf(referral.milestone) + 1] : milestones[0];
   const canManageLoans = view.role !== "regional-manager";
   const activity = referral && <>
-    <h3 ref={activityHeading} id={`activity-heading-${referral.reference}`} tabIndex={-1}
-      className="mb-1 scroll-mt-6 text-lg font-semibold">Referral activity</h3>
+    <div className="relative flex items-center gap-1">
+      <h3 ref={activityHeading} id={`activity-heading-${referral.reference}`} tabIndex={-1}
+        className="scroll-mt-6 text-lg font-semibold">Referral activity</h3>
+      <HelpTip label="referral activity">Preview queue shows which systems would get an update for each milestone. WhatsApp, CRM, and email updates stay inside the demo.</HelpTip>
+    </div>
     <div className="mb-3 flex flex-wrap gap-x-5">
       <button type="button" className="min-h-11 text-sm font-semibold text-[#205747] underline underline-offset-4"
         onClick={() => {
@@ -211,10 +246,14 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
 
     <Panel title="Prospective borrowers and referrals">
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <label className="min-w-0 flex-1 basis-64 text-sm font-medium">Find a referral
-          <input ref={referralSearch} type="search" className={field} placeholder="Search by reference, status, or region"
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="relative flex items-center gap-1">
+            <label htmlFor="team-referral-search" className="text-sm font-medium">Find a referral</label>
+            <HelpTip label="finding a referral">Paste the reference from your referral links, or try a status like “Under contract.” Select View referral on the matching row to open its activity.</HelpTip>
+          </div>
+          <input id="team-referral-search" ref={referralSearch} type="search" className={field} placeholder="Search by reference, status, or region"
             value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
-        </label>
+        </div>
         {search && <button type="button" className={outline} onClick={() => setSearch("")}>Clear search</button>}
       </div>
       {view.referrals.length === 0 ? <p className="text-sm text-[#49635a]">Create a referral in this region to see it here.</p> :
@@ -241,7 +280,8 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
         </ul>}
     </Panel>
 
-    {view.role !== "loan-officer" && <Panel title="Regional partner accounts">
+    {view.role !== "loan-officer" && <Panel title="Regional partner accounts"
+      help="Add a fictional realtor or builder to try the partner’s view. Open partner workspace opens a new tab so you can return here easily.">
       <form className="grid gap-4 sm:grid-cols-3" onSubmit={async (event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -264,7 +304,8 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
       </ul>
     </Panel>}
 
-    {view.role === "administrator" && <Panel title="Signature Expanded product configuration">
+    {view.role === "administrator" && <Panel title="Signature Expanded product configuration"
+      help="The rent multiplier sets how much rent the property needs relative to its expenses. The minimum down payment is a percentage of the property price.">
       <p className="mb-4 text-sm text-[#49635a]">Illustrative parameters apply to future demo submissions. Standard products continue through the Blend handoff.</p>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => {
         event.preventDefault();
