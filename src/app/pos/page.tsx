@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Building2, FileText, Link2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { formatUsd, needsStandardHandoff, sampleScenario, type ReferralStatus, type Scenario } from "@/lib/pos/scenario";
 import { posRequest as request } from "@/lib/pos/client";
 import { eventLabels, language, languages, translate, type Language } from "@/lib/pos/language";
@@ -15,6 +15,18 @@ type CreatedReferral = {
   partnerToken: string;
   builderToken: string | null;
 };
+type ReferralLinks = CreatedReferral & { region: string };
+const referralLinksKey = "mortgage-pos-referral-links";
+const subscribeToReferralLinks = () => () => {};
+const emptyReferralLinks = () => null;
+
+function readReferralLinks(reference: string | null) {
+  try {
+    return reference ? sessionStorage.getItem(`${referralLinksKey}:${reference}`) : null;
+  } catch {
+    return null;
+  }
+}
 type ReferralView = {
   reference: string;
   role: Partner | "borrower";
@@ -79,11 +91,24 @@ function InvitationLink({ label, token, hint, featured = false }: { label: strin
 }
 
 function CreateReferral() {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const router = useRouter();
+  const receiptReference = useSearchParams().get("created");
+  const savedLinks = useSyncExternalStore(subscribeToReferralLinks, () => readReferralLinks(receiptReference), emptyReferralLinks);
   const [role, setRole] = useState<Partner>("realtor");
-  const [created, setCreated] = useState<CreatedReferral & { region: string }>();
+  const [newLinks, setNewLinks] = useState<ReferralLinks>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+
+  let restoredLinks: ReferralLinks | undefined;
+  try {
+    const saved = savedLinks ? JSON.parse(savedLinks) as ReferralLinks : undefined;
+    if (saved?.reference === receiptReference) restoredLinks = saved;
+  } catch {
+    // A missing or invalid browser receipt leaves the referral form available.
+  }
+  const created = newLinks ?? restoredLinks;
+  const canReturnToLinks = Boolean(created && created.reference === receiptReference);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,7 +120,14 @@ function CreateReferral() {
       const links = await request<CreatedReferral>("/api/pos", {
         action: "create", createdBy: role, linkBuilder: data.has("linkBuilder"), region,
       });
-      setCreated({ ...links, region });
+      const receipt = { ...links, region };
+      try {
+        sessionStorage.setItem(`${referralLinksKey}:${receipt.reference}`, JSON.stringify(receipt));
+        router.replace(`/pos?${new URLSearchParams({ lang: locale, created: links.reference })}`, { scroll: false });
+      } catch {
+        // The referral remains available on this page if browser storage is disabled.
+      }
+      setNewLinks(receipt);
     } catch (cause) {
       setError(String((cause as Error).message));
     } finally {
@@ -117,9 +149,16 @@ function CreateReferral() {
         {created.builderToken && <InvitationLink label="Linked builder view" token={created.builderToken}
           hint="See the builder’s limited view and download the sample letter when ready." />}
         <div className="flex flex-wrap gap-3">
-          <Link href={`/pos/team?${new URLSearchParams({ referral: created.reference, region: created.region })}`}
-            target="_blank" rel="noreferrer" className={secondary}>{t("Find this referral in Team workspace")}</Link>
-          <button type="button" onClick={() => setCreated(undefined)} className={secondary}>{t("Create another referral")}</button>
+          <Link href={`/pos/team?${new URLSearchParams({
+            referral: created.reference, region: created.region, lang: locale,
+            ...(canReturnToLinks && { created: created.reference }),
+          })}`} target={canReturnToLinks ? undefined : "_blank"} rel="noreferrer" className={secondary}>
+            {t("Find this referral in Team workspace")}
+          </Link>
+          <button type="button" onClick={() => {
+            setNewLinks(undefined);
+            router.replace(`/pos?lang=${locale}`, { scroll: false });
+          }} className={secondary}>{t("Create another referral")}</button>
         </div>
       </> : <>
         <div>

@@ -31,38 +31,65 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   </section>;
 }
 
-function StartPreview({ reference, region }: { reference: string; region: string }) {
+function WorkspaceNavigation({ reference, region, currentRole }: { reference: string; region: Region; currentRole?: StaffRole }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const search = useSearchParams();
+  const [pendingRole, setPendingRole] = useState("");
   const [error, setError] = useState("");
 
-  async function start(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setPending(true);
+  async function openWorkspace(role: string, nextRegion: string) {
+    setPendingRole(role);
     setError("");
     try {
-      const { token } = await posRequest<{ token: string }>("/api/pos", { action: "start-staff", role: data.get("role"), region: data.get("region") });
-      const params = new URLSearchParams({ token, region: String(data.get("region")) });
+      const { token } = await posRequest<{ token: string }>("/api/pos", { action: "start-staff", role, region: nextRegion });
+      const params = new URLSearchParams(search.toString());
+      params.set("token", token);
+      params.set("region", nextRegion);
+      params.set("role", role);
       if (reference) params.set("referral", reference);
       router.push(`/pos/team?${params}`);
     } catch (cause) {
       setError((cause as Error).message);
-      setPending(false);
+      setPendingRole("");
     }
   }
 
+  if (currentRole) return <nav id="workspace-roles" aria-label="Demo workspaces" tabIndex={-1} className={panel}>
+    <h2 className="text-lg font-semibold">Switch workspace</h2>
+    <p className="mb-4 mt-1 text-sm text-[#49635a]">Choose a role to open its workspace. Your demo region stays selected.</p>
+    <ul className="grid gap-2 sm:grid-cols-3">
+      {staffRoles.map((role) => <li key={role}>
+        <button type="button" aria-current={role === currentRole ? "page" : undefined}
+          disabled={Boolean(pendingRole) || role === currentRole}
+          className={`flex min-h-14 w-full flex-col justify-center rounded-xl border px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#205747] ${role === currentRole ? "border-[#123d35] bg-[#123d35] text-white" : "border-[#c5d5ce] bg-[#fbfcfa] hover:bg-[#edf4ed] disabled:opacity-50"}`}
+          onClick={() => void openWorkspace(role, region)}>
+          <span className="text-sm font-semibold">{staffNames[role]}</span>
+          {role === currentRole && <span className="text-xs text-[#d4e6dc]">Current workspace</span>}
+        </button>
+      </li>)}
+    </ul>
+    {pendingRole && <p role="status" className="mt-3 text-sm">Opening workspace…</p>}
+    {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
+  </nav>;
+
+  function start(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void openWorkspace(String(data.get("role")), String(data.get("region")));
+  }
+
+  const defaultRole = staffRoles.find((role) => role === search.get("role"));
   return <Panel title="Choose a demo workspace">
-    <p className="mb-5 text-sm text-[#49635a]">Synthetic role previews show branch administration, regional partner management, and loan officer workflows.</p>
+    <p className="mb-5 text-sm text-[#49635a]">Select a team role and region. You can switch roles from inside the workspace.</p>
     <form onSubmit={start} className="grid gap-4 sm:grid-cols-2">
       <label className="text-sm font-medium">Team role
-        <select name="role" className={field}>{staffRoles.map((role) => <option key={role} value={role}>{staffNames[role]}</option>)}</select>
+        <select name="role" className={field} defaultValue={defaultRole}>{staffRoles.map((role) => <option key={role} value={role}>{staffNames[role]}</option>)}</select>
       </label>
       <label className="text-sm font-medium">Demo region
         <select name="region" className={field} defaultValue={region}>{regions.map((region) => <option key={region}>{region}</option>)}</select>
       </label>
       {error && <p role="alert" className="text-sm text-red-800 sm:col-span-2">{error}</p>}
-      <div><button className={button} disabled={pending}>{pending ? "Opening…" : "Open workspace"}</button></div>
+      <div><button className={button} disabled={Boolean(pendingRole)}>{pendingRole ? "Opening…" : "Open workspace"}</button></div>
     </form>
   </Panel>;
 }
@@ -72,6 +99,7 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState(reference);
   const activityHeading = useRef<HTMLHeadingElement>(null);
+  const referralSearch = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [feedbackReferral, setFeedbackReferral] = useState<string>();
@@ -123,7 +151,18 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
   const canManageLoans = view.role !== "regional-manager";
   const activity = referral && <>
     <h3 ref={activityHeading} id={`activity-heading-${referral.reference}`} tabIndex={-1}
-      className="mb-3 scroll-mt-24 text-lg font-semibold">Referral activity</h3>
+      className="mb-1 scroll-mt-6 text-lg font-semibold">Referral activity</h3>
+    <div className="mb-3 flex flex-wrap gap-x-5">
+      <button type="button" className="min-h-11 text-sm font-semibold text-[#205747] underline underline-offset-4"
+        onClick={() => {
+          setSelected("");
+          referralSearch.current?.focus({ preventScroll: true });
+          referralSearch.current?.scrollIntoView({ block: "center" });
+        }}>← Back to referral list</button>
+      <a className="inline-flex min-h-11 items-center text-sm font-semibold text-[#205747] underline underline-offset-4" href="#workspace-roles">
+        ↑ Back to workspace roles
+      </a>
+    </div>
     {feedbackReferral === referral.reference && error && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {feedbackReferral === referral.reference && feedback && <p role="status" className="mb-3 rounded-lg bg-[#e4f4e9] p-3 text-sm text-[#205747]">{feedback}</p>}
     <p className="mb-3 break-all text-xs text-[#49635a]">{referral.reference}</p>
@@ -159,6 +198,7 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
   </>;
 
   return <div className="space-y-6">
+    <WorkspaceNavigation reference={referral?.reference ?? reference} region={view.region} currentRole={view.role} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 className="text-2xl font-semibold">{staffNames[view.role]}</h2>
@@ -172,7 +212,7 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
     <Panel title="Prospective borrowers and referrals">
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <label className="min-w-0 flex-1 basis-64 text-sm font-medium">Find a referral
-          <input type="search" className={field} placeholder="Search by reference, status, or region"
+          <input ref={referralSearch} type="search" className={field} placeholder="Search by reference, status, or region"
             value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
         </label>
         {search && <button type="button" className={outline} onClick={() => setSearch("")}>Clear search</button>}
@@ -218,7 +258,8 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
       <ul className="mt-4 space-y-2 text-sm">
         {view.accounts.map((account) => <li key={account.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f5f6f0] p-3">
           <span>{account.alias} · {account.role} · {account.region}</span>
-          <Link className="font-semibold text-[#205747] underline" href={`/pos/partner?token=${encodeURIComponent(account.token)}`}>Open partner workspace</Link>
+          <Link className="font-semibold text-[#205747] underline" href={`/pos/partner?token=${encodeURIComponent(account.token)}`}
+            target="_blank" rel="noreferrer">Open partner workspace (new tab)</Link>
         </li>)}
       </ul>
     </Panel>}
@@ -244,6 +285,9 @@ function TeamWorkspace({ token, reference }: { token: string; reference: string 
         </li>)}
       </ul>
     </Panel>
+    <a className="inline-flex min-h-11 items-center text-sm font-semibold text-[#205747] underline underline-offset-4" href="#workspace-roles">
+      ↑ Back to workspace roles
+    </a>
   </div>;
 }
 
@@ -252,19 +296,24 @@ export default function TeamPage() {
   const token = search.get("token");
   const reference = search.get("referral") ?? "";
   const region = search.get("region") === "West" ? "West" : "East";
-  const switchRole = new URLSearchParams({ region });
-  if (reference) switchRole.set("referral", reference);
+  const rolePicker = new URLSearchParams(search.toString());
+  rolePicker.delete("token");
+  const created = search.get("created");
+  const lang = search.get("lang") ?? "en";
+  const pos = new URLSearchParams({ lang });
+  const receipt = created && new URLSearchParams({ lang, created });
   return <main className="min-h-screen bg-[#f5f6f0] px-5 py-6 text-[#142e28] sm:p-8">
     <div className="mx-auto max-w-5xl space-y-6">
-      <nav className="flex flex-wrap gap-4 text-sm font-semibold text-[#205747]">
-        <Link href="/pos">← Mortgage POS</Link>
-        {token && <Link href={`/pos/team?${switchRole}`}>Switch demo role</Link>}
+      <nav aria-label="Return to previous step" className="flex flex-wrap gap-2">
+        {receipt && <Link href={`/pos?${receipt}`} className={`inline-flex items-center ${outline}`}>← Back to referral links</Link>}
+        <Link href={`/pos?${pos}`} className={`inline-flex items-center ${outline}`}>{receipt ? "Mortgage POS" : "← Back to Mortgage POS"}</Link>
+        {token && <Link href={`/pos/team?${rolePicker}`} className={`inline-flex items-center ${outline}`}>Change demo region</Link>}
       </nav>
-      <header className="mortgage-hero rounded-[1.5rem] p-7 text-white sm:p-9">
-        <h1 className="font-serif text-4xl sm:text-5xl">Team workspace</h1>
+      <header className="mortgage-hero rounded-[1.5rem] p-5 text-white sm:px-7">
+        <h1 className="font-serif text-3xl sm:text-4xl">Team workspace</h1>
         <p className="mt-3 text-sm text-[#d4e6dc]">Manage sample referrals, partners, products, and milestones.</p>
       </header>
-      {token ? <TeamWorkspace key={token} token={token} reference={reference} /> : <StartPreview reference={reference} region={region} />}
+      {token ? <TeamWorkspace key={token} token={token} reference={reference} /> : <WorkspaceNavigation reference={reference} region={region} />}
     </div>
   </main>;
 }
